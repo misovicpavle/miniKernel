@@ -10,7 +10,12 @@ extern "C" void kernel_main() {
     //trap_init();
     uart_puts("Hi kernel! Your trap handling is active!\n");
 
-    enable_paging();
+    if (!enable_paging()) {
+        uart_puts("ERROR: virtual memory initialization failed\n");
+        while(true) {
+            asm volatile("wfi");
+        }
+    }
     uart_puts("Hi kernel! Your virtual memory sv39 paging is active!\n");
     while (true) {
         asm volatile("nop");

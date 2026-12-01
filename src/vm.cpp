@@ -8,28 +8,30 @@
 PageTable kernelPageTable;
 
 extern "C" {
+    extern char _text_start[]; /* no int because int decays into dereferencing memory address and executing unwanted instructions in there */
     extern char _text_end[];
-    extern char _end[];
 }
 
-void kvminit() {
+bool kvminit() {
     uint64_t ktext_flags = static_cast<uint64_t>(PTEFlags::Read) | static_cast<uint64_t>(PTEFlags::Execute);
     uint64_t kdata_flags = static_cast<uint64_t>(PTEFlags::Read) | static_cast<uint64_t>(PTEFlags::Write);
     
-    uintptr_t text_end_addr = reinterpret_cast<uintptr_t>(_text_end);
+    const uintptr_t text_start_addr = reinterpret_cast<uintptr_t>(_text_start);
+    const uintptr_t text_end_addr = reinterpret_cast<uintptr_t>(_text_end);
 
     //mam uart for the kernel
-    map_page(kernelPageTable, 0x10000000ULL, 0x10000000ULL, kdata_flags);
+    if (!map_page(kernelPageTable, 0x10000000ULL, 0x10000000ULL, kdata_flags)) { return false; }
 
     // 1. Map Kernel Code (.text): 0x80000000 to _text_end (Read + Execute)
-    for (uintptr_t address = 0x80000000ULL; address < text_end_addr; address += PAGE_SIZE) {
-        map_page(kernelPageTable, address, address, ktext_flags);
+    for (uintptr_t address = text_start_addr; address < text_end_addr; address += PAGE_SIZE) {
+        if (!map_page(kernelPageTable, address, address, ktext_flags)) { return false; }
     }
 
     // 2. Map Kernel Data / RAM: _text_end to RAM_END (Read + Write)
     for (uintptr_t address = text_end_addr; address < RAM_END; address += PAGE_SIZE) {
-        map_page(kernelPageTable, address, address, kdata_flags);
+        if (!map_page(kernelPageTable, address, address, kdata_flags)) { return false; }
     }
+    return true;
 }
 
 bool map_page(PageTable& processTable, uintptr_t virtual_address, uintptr_t physical_address, uint64_t Flags) {
@@ -109,9 +111,9 @@ PageTableEntry* walk(PageTable& rootTable, uintptr_t virtual_address, bool alloc
     return &currentTable->PTE[VPN0];
 }
 
-void enable_paging() {
+bool enable_paging() {
     //flip the mmu switch - asm
-    kvminit();
+    if (!kvminit()) return false;
     uint64_t satp_mode = 8ULL << 60; //only 4 needed bit for mode 8 of the sv39
     uintptr_t satp_input = satp_mode | reinterpret_cast<uintptr_t>(&kernelPageTable) >> 12;
     //satp input layout: 4b MODE | 16b ASID | 44b PFN
@@ -119,4 +121,5 @@ void enable_paging() {
     //csrw - control status register write
     asm volatile("csrw satp, %0" : : "r"(satp_input)); //:-input, ::-output, :::registers(clobbers)
     asm volatile("sfence.vma zero, zero"); //TLB flush
+    return true;
 }

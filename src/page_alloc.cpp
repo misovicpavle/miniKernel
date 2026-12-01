@@ -7,9 +7,9 @@ typedef struct _node_p {
 //FREE_PAGE_HEAD (PAGE X), PAGE X-1 ... PAGE 0
 static page_node* free_page_head = nullptr; 
 
-//expose the end from the linker file:
-extern "C" char _end[];
-uintptr_t free_ram_start = reinterpret_cast<uintptr_t>(_end);
+// Expose the first free address from the linker script.
+extern "C" char _kernel_end[];
+uintptr_t free_ram_start = reinterpret_cast<uintptr_t>(_kernel_end);
 uintptr_t ram_end = RAM_END; //128MB DRAM Limit on QEMU
 
 //called @ boot-time
