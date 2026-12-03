@@ -38,7 +38,7 @@ class FixedVector {
          0 1 2 3 4 ... memory index
          a b c - - ... stored values
                |=> end() = m_data(m_data[0]) + 3(m_size)
-         */
+        */
         constexpr size_t size() const { return m_size; }
         constexpr size_t capacity() const { return N; }
         constexpr bool empty() const { return m_size == 0; }
@@ -132,6 +132,7 @@ class StringView {
         //comparison operators
         [[nodiscard]] bool operator==(const StringView& other) const { // FIX
             if (m_size != other.m_size) { return false; }
+            //make this O(logN) instead of O(N), 2ptr
             for (size_t i = 0; i < m_size; ++i) {
                 if (m_data[i] != other.m_data[i]) { return false; }
             }

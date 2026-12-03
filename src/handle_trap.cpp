@@ -1,4 +1,4 @@
-#include "include/uart.h"
+#include "../include/uart.h"
 
 /* 
     sepc -  supervisor exception program  counter - holds 64b virtual address of
