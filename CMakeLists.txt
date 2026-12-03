@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 4.3)
+cmake_minimum_required(VERSION 3.31)
 project(finkos LANGUAGES CXX ASM)
 
 set(CMAKE_CXX_STANDARD 23)

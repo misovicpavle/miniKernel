@@ -7,7 +7,7 @@
 
 PageTable kernelPageTable;
 
-extern "C" {
+extern "C" { //looks through the linker
     extern char _text_start[]; /* no int because int decays into dereferencing memory address and executing unwanted instructions in there */
     extern char _text_end[];
 }
@@ -19,7 +19,7 @@ bool kvminit() {
     const uintptr_t text_start_addr = reinterpret_cast<uintptr_t>(_text_start);
     const uintptr_t text_end_addr = reinterpret_cast<uintptr_t>(_text_end);
 
-    //mam uart for the kernel
+    //map uart for the kernel
     if (!map_page(kernelPageTable, 0x10000000ULL, 0x10000000ULL, kdata_flags)) { return false; }
 
     // 1. Map Kernel Code (.text): 0x80000000 to _text_end (Read + Execute)
@@ -52,7 +52,7 @@ bool map_page(PageTable& processTable, uintptr_t virtual_address, uintptr_t phys
     // would not require that optimization.  `constexpr` documents and enforces
     // that this value is fixed during compilation.
     // Sv39 uses 4 KiB pages, so bits 0..11 are the page offset.
-    constexpr unsigned page_offset_bits = 12;
+    constexpr unsigned int page_offset_bits = 12;
     constexpr uintptr_t page_offset_mask = (uintptr_t{1} << page_offset_bits) - 1;
     if ((virtual_address & page_offset_mask) != 0 ||
         (physical_address & page_offset_mask) != 0) {
@@ -69,6 +69,8 @@ bool map_page(PageTable& processTable, uintptr_t virtual_address, uintptr_t phys
     if (pte == nullptr) return false; // Out of memory
 
     // 3. Check if address is already mapped
+    // have to convert enum class to uint64_t - it isnt a regular class
+    // enum doesnt support bitwise logic like | so it needs a cast
     auto valid_bit = static_cast<uint64_t>(PTEFlags::Valid);
     if (pte->PTE & valid_bit) return false; 
 
@@ -78,8 +80,6 @@ bool map_page(PageTable& processTable, uintptr_t virtual_address, uintptr_t phys
 
     return true;
 }
-
-
 
 PageTableEntry* walk(PageTable& rootTable, uintptr_t virtual_address, bool alloc) {
     // PageTableEntry (PTE) is actually a pointer (instaed of a valid entry)
